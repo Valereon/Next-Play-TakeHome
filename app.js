@@ -15,7 +15,11 @@ const taskDetailsMetadata = document.querySelector("#task-details-metadata");
 const taskLabelOptions = document.querySelector("#task-label-options");
 const boardLabelOptions = document.querySelector("#board-label-options");
 const createLabelForm = document.querySelector("#create-label-form");
+const taskLabelFeedback = document.querySelector("#task-label-feedback");
+const taskMoveHistory = document.querySelector("#task-move-history");
+const taskMoveHistoryStatus = document.querySelector("#task-move-history-status");
 const { createClient } = window.supabase;
+const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
 
 let supabaseClient;
 let currentUsername;
@@ -44,8 +48,15 @@ function showError(context, error) {
     "move_user_task",
     "list_user_labels",
     "create_user_label",
-    "set_user_task_labels"
+    "set_user_task_labels",
+    "list_user_task_moves"
   ];
+  const missingMoveHistoryMigration = ["PGRST205", "PGRST202", "42P01", "42883"].includes(error.code)
+    && ["task_move_history", "list_user_task_moves"].some((name) => error.message?.includes(name));
+  if (missingMoveHistoryMigration) {
+    showMessage(`${context}: Run supabase-task-move-history-migration.sql in the Supabase SQL Editor, then refresh.`);
+    return;
+  }
   const missingLabelsMigration = ["PGRST205", "PGRST202", "42883"].includes(error.code)
     && (["board_labels", "task_labels", "list_user_labels", "create_user_label", "set_user_task_labels"]
       .some((name) => error.message?.includes(name)));
@@ -232,6 +243,7 @@ function openTaskDetails(taskId) {
   if (!task) return;
 
   selectedTaskId = task.id;
+  taskLabelFeedback.textContent = "";
   taskDetailsTitle.textContent = task.title;
   taskDetailsDescription.textContent = task.description || "No description.";
   taskDetailsMetadata.replaceChildren();
@@ -254,6 +266,51 @@ function openTaskDetails(taskId) {
   createLabelForm.hidden = true;
   renderTaskLabelOptions();
   taskDetailsDialog.showModal();
+  loadTaskMoveHistory(task.id);
+}
+
+function formatRelativeTime(timestamp) {
+  const elapsedSeconds = Math.round((Date.now() - new Date(timestamp).getTime()) / 1000);
+  if (Math.abs(elapsedSeconds) < 60) return "just now";
+
+  const units = [
+    ["year", 31536000],
+    ["month", 2592000],
+    ["week", 604800],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60]
+  ];
+  const [unit, secondsPerUnit] = units.find(([, seconds]) =>
+    Math.abs(elapsedSeconds) >= seconds
+  );
+  return relativeTimeFormatter.format(-Math.round(elapsedSeconds / secondsPerUnit), unit);
+}
+
+async function loadTaskMoveHistory(taskId) {
+  taskMoveHistory.replaceChildren();
+  taskMoveHistoryStatus.textContent = "Loading move history...";
+  try {
+    const { data: moves, error } = await supabaseClient.rpc("list_user_task_moves", {
+      p_username: currentUsername,
+      p_task_id: taskId
+    });
+    if (error) throw error;
+    if (selectedTaskId !== taskId) return;
+
+    taskMoveHistoryStatus.textContent = moves.length === 0 ? "No moves yet." : "";
+    taskMoveHistory.replaceChildren(...moves.map((move) => {
+      const item = document.createElement("li");
+      item.textContent =
+        `Moved from ${move.from_column} -> ${move.to_column} ${formatRelativeTime(move.moved_at)}`;
+      return item;
+    }));
+  } catch (error) {
+    if (selectedTaskId !== taskId) return;
+    showError("Could not load task move history", error);
+    taskMoveHistoryStatus.textContent =
+      `Could not load move history: ${error.message || "An unexpected error occurred."}`;
+  }
 }
 
 async function loadBoards(preferredBoardId) {
@@ -318,6 +375,8 @@ async function loadLabels() {
 
   currentLabels = labels;
   renderLabelFilter();
+  renderTaskLabelOptions();
+  renderBoard(currentTasks);
 }
 
 async function loadTasks() {
@@ -446,9 +505,11 @@ taskLabelOptions.addEventListener("change", async (event) => {
   taskLabelOptions.disabled = true;
   try {
     await saveTaskLabels(labelIds);
+    taskLabelFeedback.textContent = "Task labels updated.";
     showMessage("Task labels updated.");
   } catch (error) {
     showError("Could not update task labels", error);
+    taskLabelFeedback.textContent = `Could not update task labels: ${error.message || "An unexpected error occurred."}`;
     renderTaskLabelOptions();
   }
 });
@@ -484,6 +545,7 @@ createLabelForm.addEventListener("submit", async (event) => {
 
   const button = createLabelForm.querySelector('[type="submit"]');
   button.disabled = true;
+  let labelCreated = false;
   try {
     const { data: labelId, error } = await supabaseClient.rpc("create_user_label", {
       p_username: currentUsername,
@@ -492,17 +554,23 @@ createLabelForm.addEventListener("submit", async (event) => {
     });
     if (error) throw error;
 
+    labelCreated = true;
+    createLabelForm.reset();
+    createLabelForm.hidden = true;
     await loadLabels();
     const labelIds = currentLabels
       .filter((label) => label.task_ids.includes(selectedTaskId))
       .map((label) => label.id);
     labelIds.push(labelId);
     await saveTaskLabels(labelIds);
-    createLabelForm.reset();
-    createLabelForm.hidden = true;
+    taskLabelFeedback.textContent = "Label created and added to the task.";
     showMessage("Label created and added to the task.");
   } catch (error) {
-    showError("Could not create label", error);
+    const context = labelCreated
+      ? "Label was created but could not be added to the task"
+      : "Could not create label";
+    showError(context, error);
+    taskLabelFeedback.textContent = `${context}: ${error.message || "An unexpected error occurred."}`;
   } finally {
     button.disabled = false;
   }

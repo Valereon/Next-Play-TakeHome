@@ -15,6 +15,11 @@ columns, and drag-and-drop between columns.
    usernames and board-specific columns. Existing
    boards are mapped to a username already associated with their old guest
    session, or to a generated `guest-...` username if there was none.
+   Then run [`supabase-labels-migration.sql`](./supabase-labels-migration.sql)
+   to add board labels to an existing installation. Fresh installations get
+   labels from `supabase-schema.sql`. Run
+   [`supabase-task-move-history-migration.sql`](./supabase-task-move-history-migration.sql)
+   to record task movements on an existing installation.
 3. Ensure `.env.local` has `NEXT_PUBLIC_SUPABASE_URL` and
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then run
    `.\configure-supabase.ps1`. This generates the ignored
@@ -30,7 +35,11 @@ username is remembered in the browser. Usernames are globally matched
 case-insensitively and trimmed, and are not listed in the page. New boards
 start with Todo, In progress, In review, and Done; additional columns belong to
 the selected board. Board, task, and column forms open in modal dialogs.
-Task cards display created date, priority, and due date on separate lines.
+Click a task to open its details menu, including created date, priority, due
+date, board-level labels, and its move history. Moves are listed newest first
+with relative timestamps. Existing installations record moves from the time
+the move-history migration is applied. Labels can be selected on multiple
+tasks; the board filter shows tasks carrying all selected labels.
 
 Username-only access is intentionally not secure authentication: anyone who
 knows or guesses a username can open its boards, and can claim a new username.

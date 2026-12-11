@@ -68,12 +68,25 @@ create table public.task_labels (
     references public.board_labels(board_id, id) on delete cascade
 );
 
+create table public.task_move_history (
+  id bigint generated always as identity primary key,
+  board_id uuid not null,
+  task_id uuid not null,
+  from_column text not null,
+  to_column text not null,
+  moved_at timestamptz not null default clock_timestamp(),
+  foreign key (board_id, task_id)
+    references public.tasks(board_id, id) on delete cascade
+);
+
 create index boards_owner_created_idx
   on public.boards (owner_id, created_at);
 create index tasks_board_column_created_idx
   on public.tasks (board_id, column_id, created_at);
 create index task_labels_board_label_idx
   on public.task_labels (board_id, label_id, task_id);
+create index task_move_history_task_moved_idx
+  on public.task_move_history (task_id, moved_at desc, id desc);
 
 alter table public.profiles enable row level security;
 alter table public.boards enable row level security;
@@ -81,9 +94,10 @@ alter table public.board_columns enable row level security;
 alter table public.board_labels enable row level security;
 alter table public.tasks enable row level security;
 alter table public.task_labels enable row level security;
+alter table public.task_move_history enable row level security;
 
 revoke all on public.profiles, public.boards, public.board_columns, public.board_labels,
-  public.tasks, public.task_labels
+  public.tasks, public.task_labels, public.task_move_history
   from anon, authenticated;
 grant usage on schema public to authenticated;
 
@@ -429,7 +443,10 @@ set search_path = ''
 as $$
 declare
   v_owner_id uuid;
-  v_updated_rows integer;
+  v_board_id uuid;
+  v_from_column_id uuid;
+  v_from_column text;
+  v_to_column text;
 begin
   select profiles.id into v_owner_id
   from public.profiles
@@ -439,24 +456,75 @@ begin
     raise exception 'Username not found';
   end if;
 
-  update public.tasks
-  set column_id = p_column_id
+  select tasks.board_id, tasks.column_id, board_columns.title
+    into v_board_id, v_from_column_id, v_from_column
+  from public.tasks
+  join public.boards on boards.id = tasks.board_id
+  join public.board_columns
+    on board_columns.board_id = tasks.board_id
+    and board_columns.id = tasks.column_id
   where tasks.id = p_task_id
     and tasks.created_by = v_owner_id
-    and exists (
-      select 1 from public.boards
-      where boards.id = tasks.board_id and boards.owner_id = v_owner_id
-    )
-    and exists (
-      select 1 from public.board_columns
-      where board_columns.id = p_column_id
-        and board_columns.board_id = tasks.board_id
-    );
+    and boards.owner_id = v_owner_id
+  for update of tasks;
 
-  get diagnostics v_updated_rows = row_count;
-  if v_updated_rows = 0 then
-    raise exception 'Task or destination column not found for username';
+  if v_board_id is null then
+    raise exception 'Task not found for username';
   end if;
+
+  select board_columns.title into v_to_column
+  from public.board_columns
+  where board_columns.board_id = v_board_id
+    and board_columns.id = p_column_id;
+
+  if v_to_column is null then
+    raise exception 'Destination column not found for username';
+  end if;
+  if v_from_column_id = p_column_id then
+    return;
+  end if;
+
+  update public.tasks
+  set column_id = p_column_id
+  where tasks.id = p_task_id and tasks.board_id = v_board_id;
+
+  insert into public.task_move_history (
+    board_id, task_id, from_column, to_column
+  )
+  values (v_board_id, p_task_id, v_from_column, v_to_column);
+end;
+$$;
+
+create or replace function public.list_user_task_moves(
+  p_username text,
+  p_task_id uuid
+)
+returns table (from_column text, to_column text, moved_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_owner_id uuid;
+begin
+  select profiles.id into v_owner_id
+  from public.profiles
+  where profiles.normalized_username = lower(trim(p_username));
+
+  if v_owner_id is null then
+    return;
+  end if;
+
+  return query
+  select move_history.from_column, move_history.to_column, move_history.moved_at
+  from public.task_move_history as move_history
+  join public.tasks on tasks.id = move_history.task_id
+    and tasks.board_id = move_history.board_id
+  join public.boards on boards.id = tasks.board_id
+  where tasks.id = p_task_id
+    and tasks.created_by = v_owner_id
+    and boards.owner_id = v_owner_id
+  order by move_history.moved_at desc, move_history.id desc;
 end;
 $$;
 
@@ -509,9 +577,8 @@ begin
 
   insert into public.task_labels (board_id, task_id, label_id)
   select v_board_id, p_task_id, selected.label_id
-  from (
-    select distinct unnest(coalesce(p_label_ids, array[]::uuid[])) as label_id
-  ) as selected;
+  from unnest(coalesce(p_label_ids, array[]::uuid[])) as selected(label_id)
+  group by selected.label_id;
 end;
 $$;
 
@@ -525,6 +592,7 @@ revoke all on function public.create_user_label(text, uuid, text) from public;
 revoke all on function public.list_user_tasks(text, uuid) from public;
 revoke all on function public.create_user_task(text, uuid, text, text, text, date) from public;
 revoke all on function public.move_user_task(text, uuid, uuid) from public;
+revoke all on function public.list_user_task_moves(text, uuid) from public;
 revoke all on function public.set_user_task_labels(text, uuid, uuid[]) from public;
 
 grant execute on function public.get_or_create_profile(text) to authenticated;
@@ -537,6 +605,7 @@ grant execute on function public.create_user_label(text, uuid, text) to authenti
 grant execute on function public.list_user_tasks(text, uuid) to authenticated;
 grant execute on function public.create_user_task(text, uuid, text, text, text, date) to authenticated;
 grant execute on function public.move_user_task(text, uuid, uuid) to authenticated;
+grant execute on function public.list_user_task_moves(text, uuid) to authenticated;
 grant execute on function public.set_user_task_labels(text, uuid, uuid[]) to authenticated;
 
 notify pgrst, 'reload schema';
