@@ -30,6 +30,27 @@ columns, and drag-and-drop between columns.
    username and submit it to open that user's boards; a new username gets a
    "My Board" automatically.
 
+## Deploy to Vercel
+
+1. Push the project to a GitHub repository and import it from **Vercel >
+   Add New > Project**.
+2. Keep the project root as the Root Directory, choose **Other** as the
+   Framework Preset, set the Build Command to `npm run build`, and set the
+   Output Directory to `dist`. Leave the Install Command at its default.
+3. In the Vercel project settings, add `NEXT_PUBLIC_SUPABASE_URL` and
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as environment variables for the
+   deployments you will use, then deploy. The build creates
+   `dist/supabase-config.js`; it does not put `.env.local` or a service-role
+   key in the deployment.
+4. In Supabase, verify anonymous sign-ins are enabled and set the Auth
+   **Site URL** to your Vercel URL. Add that URL to allowed redirect URLs if
+   you later use an auth flow that redirects.
+
+The Supabase URL and publishable key are included in browser code by design;
+never use a service-role or secret key here. This app's username-only board
+access is not authentication: anyone who knows or guesses a username can
+access that user's boards.
+
 Tasks support a title, description, priority, and due date. The last typed
 username is remembered in the browser. Usernames are globally matched
 case-insensitively and trimmed, and are not listed in the page. New boards
