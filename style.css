@@ -1,0 +1,49 @@
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(12rem, 1fr));
+  gap: 1rem;
+  overflow-x: auto;
+}
+
+.column {
+  min-width: 12rem;
+  min-height: 20rem;
+}
+
+.task-list {
+  min-height: 16rem;
+}
+
+.task-card {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  cursor: grab;
+}
+
+.task-card:active {
+  cursor: grabbing;
+}
+
+.task-card.is-dragging {
+  opacity: 0.5;
+}
+
+.column.is-drop-target .task-list {
+  outline: 1px dashed currentColor;
+}
+
+#task-form,
+#board-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin-bottom: 1rem;
+}

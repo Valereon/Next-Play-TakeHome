@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Board</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Task Board</h1>
+    <label for="board-select">Board</label>
+    <select id="board-select" disabled>
+      <option>Loading boards...</option>
+    </select>
+
+    <details>
+      <summary>Create board</summary>
+      <form id="board-form">
+        <label for="board-title">Board name</label>
+        <input id="board-title" name="title" type="text" maxlength="100" required>
+        <button type="submit">Add board</button>
+      </form>
+    </details>
+  </header>
+
+  <main>
+    <section aria-labelledby="create-task-heading">
+      <h2 id="create-task-heading">Create task</h2>
+      <form id="task-form">
+        <label for="task-title">Title</label>
+        <input id="task-title" name="title" type="text" maxlength="200" required>
+
+        <label for="task-description">Description</label>
+        <textarea id="task-description" name="description" rows="3"></textarea>
+
+        <label for="task-priority">Priority</label>
+        <select id="task-priority" name="priority">
+          <option value="low">Low</option>
+          <option value="normal" selected>Normal</option>
+          <option value="high">High</option>
+        </select>
+
+        <label for="task-due-date">Due date</label>
+        <input id="task-due-date" name="due_date" type="date">
+
+        <label for="task-assignee">Assignee ID (UUID)</label>
+        <input id="task-assignee" name="assignee_id" type="text" inputmode="text"
+               pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}">
+
+        <button type="submit">Add task</button>
+      </form>
+    </section>
+
+    <p id="status-message" role="status" aria-live="polite"></p>
+
+    <section id="board" aria-label="Task board" aria-busy="true">
+      <section class="column" data-status="todo" aria-labelledby="todo-heading">
+        <h2 id="todo-heading">Todo</h2>
+        <div class="task-list" data-task-list="todo"></div>
+      </section>
+      <section class="column" data-status="in_progress" aria-labelledby="in-progress-heading">
+        <h2 id="in-progress-heading">In progress</h2>
+        <div class="task-list" data-task-list="in_progress"></div>
+      </section>
+      <section class="column" data-status="in_review" aria-labelledby="in-review-heading">
+        <h2 id="in-review-heading">In review</h2>
+        <div class="task-list" data-task-list="in_review"></div>
+      </section>
+      <section class="column" data-status="done" aria-labelledby="done-heading">
+        <h2 id="done-heading">Done</h2>
+        <div class="task-list" data-task-list="done"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+</body>
+</html>
