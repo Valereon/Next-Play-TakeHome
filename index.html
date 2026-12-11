@@ -1,81 +1,121 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Task Board</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <header>
     <h1>Task Board</h1>
+    <form id="username-form">
+      <label for="username-input">Username</label>
+      <input id="username-input" name="username" type="text" maxlength="100" autocomplete="off" required>
+      <button type="submit">Switch user</button>
+    </form>
+
     <label for="board-select">Board</label>
     <select id="board-select" disabled>
       <option>Loading boards...</option>
     </select>
 
-    <details>
-      <summary>Create board</summary>
-      <form id="board-form">
-        <label for="board-title">Board name</label>
-        <input id="board-title" name="title" type="text" maxlength="100" required>
-        <button type="submit">Add board</button>
-      </form>
-    </details>
   </header>
 
   <main>
-    <section aria-labelledby="create-task-heading">
-      <h2 id="create-task-heading">Create task</h2>
-      <form id="task-form">
-        <label for="task-title">Title</label>
-        <input id="task-title" name="title" type="text" maxlength="200" required>
+    <nav aria-label="Board actions">
+      <ul id="board-actions">
+        <li><button type="button" data-open-dialog="board-dialog" disabled>Create board</button></li>
+        <li><button type="button" data-open-dialog="task-dialog" disabled>Create task</button></li>
+        <li><button type="button" data-open-dialog="column-dialog" disabled>Create column</button></li>
+      </ul>
+    </nav>
 
-        <label for="task-description">Description</label>
-        <textarea id="task-description" name="description" rows="3"></textarea>
-
-        <label for="task-priority">Priority</label>
-        <select id="task-priority" name="priority">
-          <option value="low">Low</option>
-          <option value="normal" selected>Normal</option>
-          <option value="high">High</option>
-        </select>
-
-        <label for="task-due-date">Due date</label>
-        <input id="task-due-date" name="due_date" type="date">
-
-        <label for="task-assignee">Assignee ID (UUID)</label>
-        <input id="task-assignee" name="assignee_id" type="text" inputmode="text"
-               pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}">
-
-        <button type="submit">Add task</button>
-      </form>
-    </section>
+    <details id="board-label-filter">
+      <summary>Filter board by labels</summary>
+      <fieldset id="board-label-options" aria-label="Filter by labels" disabled></fieldset>
+      <button id="clear-label-filter" type="button">Clear label filter</button>
+    </details>
 
     <p id="status-message" role="status" aria-live="polite"></p>
 
-    <section id="board" aria-label="Task board" aria-busy="true">
-      <section class="column" data-status="todo" aria-labelledby="todo-heading">
-        <h2 id="todo-heading">Todo</h2>
-        <div class="task-list" data-task-list="todo"></div>
-      </section>
-      <section class="column" data-status="in_progress" aria-labelledby="in-progress-heading">
-        <h2 id="in-progress-heading">In progress</h2>
-        <div class="task-list" data-task-list="in_progress"></div>
-      </section>
-      <section class="column" data-status="in_review" aria-labelledby="in-review-heading">
-        <h2 id="in-review-heading">In review</h2>
-        <div class="task-list" data-task-list="in_review"></div>
-      </section>
-      <section class="column" data-status="done" aria-labelledby="done-heading">
-        <h2 id="done-heading">Done</h2>
-        <div class="task-list" data-task-list="done"></div>
+    <section id="board" aria-label="Task board" aria-busy="true"></section>
+  </main>
+
+  <dialog id="board-dialog" aria-labelledby="board-dialog-title">
+    <form id="board-form">
+      <h2 id="board-dialog-title">Create board</h2>
+      <label for="board-title">Board name</label>
+      <input id="board-title" name="title" type="text" maxlength="100" required>
+      <button type="button" data-close-dialog>Cancel</button>
+      <button type="submit">Create board</button>
+    </form>
+  </dialog>
+
+  <dialog id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form">
+      <h2 id="task-dialog-title">Create task</h2>
+      <label for="task-title">Title</label>
+      <input id="task-title" name="title" type="text" maxlength="200" required>
+
+      <label for="task-description">Description</label>
+      <textarea id="task-description" name="description" rows="3"></textarea>
+
+      <label for="task-priority">Priority</label>
+      <select id="task-priority" name="priority">
+        <option value="low">Low</option>
+        <option value="normal" selected>Normal</option>
+        <option value="high">High</option>
+      </select>
+
+      <label for="task-due-date">Due date</label>
+      <input id="task-due-date" name="due_date" type="date">
+
+      <button type="button" data-close-dialog>Cancel</button>
+      <button type="submit">Create task</button>
+    </form>
+  </dialog>
+
+  <dialog id="column-dialog" aria-labelledby="column-dialog-title">
+    <form id="column-form">
+      <h2 id="column-dialog-title">Create column</h2>
+      <label for="column-title">Column name</label>
+      <input id="column-title" name="title" type="text" maxlength="100" required>
+      <button type="button" data-close-dialog>Cancel</button>
+      <button type="submit">Create column</button>
+    </form>
+  </dialog>
+
+  <dialog id="task-details-dialog" aria-labelledby="task-details-title">
+    <section class="task-details-menu">
+      <header>
+        <h2 id="task-details-title"></h2>
+        <button type="button" data-close-dialog>Close</button>
+      </header>
+      <p id="task-details-description"></p>
+      <dl id="task-details-metadata"></dl>
+
+      <section aria-labelledby="task-labels-title">
+        <h3 id="task-labels-title">Labels</h3>
+        <details id="task-label-picker">
+          <summary>Select labels</summary>
+          <fieldset id="task-label-options" aria-label="Task labels"></fieldset>
+        </details>
+        <button id="show-create-label" type="button">Create label</button>
+        <form id="create-label-form" hidden>
+          <label for="new-label-title">Label name</label>
+          <input id="new-label-title" name="title" type="text" maxlength="100" required>
+          <button type="submit">Save label</button>
+        </form>
       </section>
     </section>
-  </main>
+  </dialog>
 
   <script src="supabase-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=labels"></script>
 </body>
+
 </html>
