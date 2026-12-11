@@ -255,7 +255,7 @@ function openTaskDetails(taskId) {
   for (const [label, value] of metadata) {
     if (!value) continue;
     const term = document.createElement("dt");
-    term.textContent = label;
+    term.textContent = `${label}:`;
     const description = document.createElement("dd");
     description.textContent = value;
     taskDetailsMetadata.append(term, description);
@@ -301,8 +301,17 @@ async function loadTaskMoveHistory(taskId) {
     taskMoveHistoryStatus.textContent = moves.length === 0 ? "No moves yet." : "";
     taskMoveHistory.replaceChildren(...moves.map((move) => {
       const item = document.createElement("li");
-      item.textContent =
-        `Moved from ${move.from_column} -> ${move.to_column} ${formatRelativeTime(move.moved_at)}`;
+      const sourceColumn = document.createElement("strong");
+      sourceColumn.textContent = move.from_column;
+      const destinationColumn = document.createElement("strong");
+      destinationColumn.textContent = move.to_column;
+      item.append(
+        document.createTextNode("Moved from "),
+        sourceColumn,
+        document.createTextNode(" -> "),
+        destinationColumn,
+        document.createTextNode(` ${formatRelativeTime(move.moved_at)}`)
+      );
       return item;
     }));
   } catch (error) {
